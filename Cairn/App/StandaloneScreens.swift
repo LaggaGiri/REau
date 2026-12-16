@@ -291,9 +291,9 @@ struct SettingsView: View {
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 Section("About") {
-                    LabeledContent("App", value: "REau")
-                    LabeledContent("Bundle", value: "com.reau.himalayan")
-                    LabeledContent("Dash", value: "RE Tripper (Himalayan/Guerrilla 450)")
+                    NavigationLink("About REau") {
+                        AboutREauView()
+                    }
                 }
                 Section("Privacy") {
                     Toggle("Allow online map services", isOn: $allowExternalMapServices)
@@ -312,5 +312,69 @@ struct SettingsView: View {
             }
             .navigationTitle("Settings")
         }
+    }
+}
+
+struct AboutREauView: View {
+    private var version: String {
+        let info = Bundle.main.infoDictionary
+        let short = info?["CFBundleShortVersionString"] as? String ?? "—"
+        let build = info?["CFBundleVersion"] as? String ?? "—"
+        return "\(short) (\(build))"
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                VStack(alignment: .leading, spacing: 8) {
+                    Image(systemName: "mountain.2.fill")
+                        .font(.system(size: 28, weight: .semibold))
+                        .foregroundStyle(.orange)
+                        .padding(.bottom, 6)
+                    Text("REau")
+                        .font(.system(size: 36, weight: .bold, design: .rounded))
+                    Text("Motorcycle navigation companion")
+                        .font(.headline)
+                        .foregroundStyle(.secondary)
+                }
+                .padding(.vertical, 12)
+
+                VStack(alignment: .leading, spacing: 12) {
+                    Label("Designed for Royal Enfield Himalayan 450", systemImage: "bicycle")
+                    Label("Native SwiftUI for iPhone", systemImage: "iphone")
+                    Label("App version \(version)", systemImage: "number")
+                }
+                .font(.subheadline)
+                .padding(16)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 18))
+
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Hardware status")
+                        .font(.headline)
+                    Text("The Tripper Dash connection is an independent community implementation. Authentication, controls and video streaming must be verified on the physical motorcycle and its firmware. REau does not control the ECU, engine or brakes.")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Privacy")
+                        .font(.headline)
+                    Text("Ride data is stored locally on this iPhone. Online map search, routing and map tiles remain disabled until you opt in from Navigate or Settings.")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+
+                Link(destination: URL(string: "https://github.com/LaggaGiri/REau")!) {
+                    Label("Source code and Apache 2.0 notices", systemImage: "chevron.left.forwardslash.chevron.right")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.orange)
+                }
+            }
+            .padding(20)
+        }
+        .background(Color(red: 0.035, green: 0.045, blue: 0.06).ignoresSafeArea())
+        .navigationTitle("About REau")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }

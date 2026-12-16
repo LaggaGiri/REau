@@ -51,12 +51,26 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.reau.himalayan.tests
         GENERATE_INFOPLIST_FILE: YES
 
+  REauHimalayanUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: CairnUITests
+    dependencies:
+      - target: REauHimalayan
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.reau.himalayan.uitests
+        GENERATE_INFOPLIST_FILE: YES
+
 schemes:
   REauHimalayan:
     build:
       targets:
         REauHimalayan: all
         REauHimalayanTests: [test]
+        REauHimalayanUITests: [test]
     test:
       targets:
         - REauHimalayanTests
+        - REauHimalayanUITests
