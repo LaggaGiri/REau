@@ -1,6 +1,6 @@
-name: Cairn
+name: REauHimalayan
 options:
-  bundleIdPrefix: com.cairn
+  bundleIdPrefix: com.reau
   deploymentTarget:
     iOS: "16.0"
   createIntermediateGroups: true
@@ -21,7 +21,7 @@ settings:
     ENABLE_USER_SCRIPT_SANDBOXING: YES
 
 targets:
-  Cairn:
+  REauHimalayan:
     type: application
     platform: iOS
     sources:
@@ -31,7 +31,7 @@ targets:
         product: MapLibre
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.cairn.dash
+        PRODUCT_BUNDLE_IDENTIFIER: com.reau.himalayan
         INFOPLIST_FILE: Cairn/Resources/Info.plist
         CODE_SIGN_ENTITLEMENTS: Cairn/Resources/Cairn.entitlements
         GENERATE_INFOPLIST_FILE: NO
@@ -39,24 +39,24 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         CODE_SIGN_STYLE: Automatic
 
-  CairnTests:
+  REauHimalayanTests:
     type: bundle.unit-test
     platform: iOS
     sources:
       - path: CairnTests
     dependencies:
-      - target: Cairn
+      - target: REauHimalayan
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.cairn.dash.tests
+        PRODUCT_BUNDLE_IDENTIFIER: com.reau.himalayan.tests
         GENERATE_INFOPLIST_FILE: YES
 
 schemes:
-  Cairn:
+  REauHimalayan:
     build:
       targets:
-        Cairn: all
-        CairnTests: [test]
+        REauHimalayan: all
+        REauHimalayanTests: [test]
     test:
       targets:
-        - CairnTests
+        - REauHimalayanTests

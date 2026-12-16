@@ -1,6 +1,6 @@
-# Cairn
+# REau
 
-**Low-power motorcycle navigation for the Royal Enfield Tripper dash — with the phone screen off.** An iOS app for the **Himalayan 450** and **Guerrilla 450**.
+**Low-power motorcycle navigation for the Royal Enfield Tripper dash — with the phone screen off.** A native iOS app for the **Himalayan 450** and **Guerrilla 450**, derived from Cairn.
 
 Cairn renders a map/navigation view **off-screen**, hardware-encodes it to **H.264**, and streams it to the bike's round **Tripper TFT dash** over Wi-Fi — so the phone screen can stay **off** the whole ride (saving battery and avoiding thermal throttling). It's an independent Swift port of the Android projects [NorthStar](https://github.com/adityadasika21/NorthStar) / [OpenDash](https://github.com/subtlesayak/open-dash).
 
@@ -53,8 +53,8 @@ Destination (MapKit search) ─▶ route (OSRM) ─▶ off-screen render (MapLib
 1. **Clone and generate the project:**
    ```bash
    brew install xcodegen
-   git clone https://github.com/ashifkhn/Cairn.git
-   cd Cairn
+    git clone https://github.com/ashifkhn/Cairn.git REau
+    cd REau
    xcodegen generate
    open Cairn.xcodeproj
    ```
@@ -62,10 +62,10 @@ Destination (MapKit search) ─▶ route (OSRM) ─▶ off-screen render (MapLib
 
 2. **Let Swift Package Manager resolve dependencies.** On first open, Xcode fetches **MapLibre** (used for the dash basemap). Wait for "Package Resolution" to finish (**File ▸ Packages ▸ Resolve Package Versions** if needed).
 
-3. **Set signing.** Select the **Cairn** target ▸ **Signing & Capabilities**:
+3. **Set signing.** Select the **REauHimalayan** target ▸ **Signing & Capabilities**:
    - Enable **Automatically manage signing**
    - Pick your **Team** (a free personal Apple ID works)
-   - If the bundle id `com.cairn.dash` is already taken, change it to something unique (e.g. `com.<you>.cairn`) — also update `PRODUCT_BUNDLE_IDENTIFIER` in `project.yml` so it survives the next `xcodegen generate`
+    - The current bundle id is `com.reau.himalayan`; change it in `project.yml` if unavailable in your account.
 
 4. **Choose a run destination** (toolbar):
    - **Simulator** — the UI and the standalone features (Garage, Fuel, Expenses, Wallpaper, Navigate) run here. The dash link and screen-off streaming need a real device.
@@ -76,13 +76,13 @@ Destination (MapKit search) ─▶ route (OSRM) ─▶ off-screen render (MapLib
 ### Using it with the dash (on-device)
 
 1. On the iPhone, join your dash's **`RE_…`** network in **Settings ▸ Wi-Fi** (password `12345678`).
-2. Open Cairn ▸ **Dash** tab, type the exact SSID, and tap **Connect + authenticate** — it authenticates over unicast and auto-projects to the dash.
+2. Open REau ▸ **Dash** tab, type the exact SSID, and tap **Connect + authenticate** — it authenticates over unicast and starts projection.
 3. Grant **Always** location (powers screen-off streaming and navigation) and allow notifications (for expiry reminders).
 
 ### Signing notes
 
-- **Free (personal) Apple teams** can't use the Hotspot or Multicast entitlements, so Cairn joins the dash Wi-Fi **manually** (you join the `RE_` network in iOS Settings and type the SSID in-app) and uses **unicast** control. This works without a paid account.
-- **Paid program** adds programmatic Wi-Fi join (`NEHotspotConfiguration`) and UDP broadcast (`com.apple.developer.networking.multicast`, requires Apple approval). The entitlements are pre-written and commented in `Cairn/Resources/Cairn.entitlements`.
+- **Free Personal Team:** plan on manual Wi-Fi join in iOS Settings and unicast. Free provisioning is for development installs, not TestFlight/App Store distribution, and requires periodic re-signing/reinstalling.
+- **Paid Apple Developer Program:** needed for TestFlight and broader distribution. Hotspot configuration still requires the matching app capability/profile; UDP multicast/broadcast has a separate Apple approval requirement. The app currently defaults to manual Wi-Fi + unicast.
 
 ## Status
 
@@ -90,4 +90,4 @@ The standalone features (Garage, Fuel, Expenses, Rides, Wallpaper) and the navig
 
 ## License
 
-[Apache License 2.0](LICENSE). Protocol understanding is cross-checked against the open-source [NorthStar](https://github.com/adityadasika21/NorthStar), [OpenDash](https://github.com/subtlesayak/open-dash), and [better-dash](https://github.com/norbertFeron/better-dash) projects (also Apache-2.0); see [`NOTICE`](NOTICE).
+[Apache License 2.0](LICENSE). REau is derived from Cairn; retain `LICENSE` and `NOTICE`. Protocol understanding is cross-checked against the open-source [NorthStar](https://github.com/adityadasika21/NorthStar), [OpenDash](https://github.com/subtlesayak/open-dash), and [better-dash](https://github.com/norbertFeron/better-dash) projects (also Apache-2.0); see [`NOTICE`](NOTICE).

@@ -1,5 +1,5 @@
 import XCTest
-@testable import Cairn
+@testable import REauHimalayan
 
 final class HexEncodingTests: XCTestCase {
     func testRoundTrip() {

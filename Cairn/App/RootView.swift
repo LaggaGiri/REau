@@ -81,7 +81,7 @@ struct DashControlView: View {
                     }
                 }
             }
-            .navigationTitle("Cairn")
+            .navigationTitle("REau")
             .onReceive(statsTimer) { _ in stats = controller.currentStats() }
         }
     }
