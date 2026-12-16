@@ -1,28 +1,49 @@
 import SwiftUI
 
 struct RootView: View {
+    @EnvironmentObject private var controller: DashController
+    @EnvironmentObject private var data: AppData
+    @State private var selectedTab = "home"
+
     var body: some View {
-        TabView {
+        TabView(selection: $selectedTab) {
+            HomeDashboardView(selectedTab: $selectedTab)
+                .tabItem { Label("Home", systemImage: "house.fill") }
+                .tag("home")
             DashControlView()
                 .tabItem { Label("Dash", systemImage: "gauge.with.dots.needle.bottom.50percent") }
+                .tag("dash")
             NavView()
                 .tabItem { Label("Navigate", systemImage: "location.north.line") }
+                .tag("navigate")
             WallpaperView()
                 .tabItem { Label("Wallpaper", systemImage: "photo.on.rectangle") }
+                .tag("wallpaper")
             GarageView()
                 .tabItem { Label("Garage", systemImage: "wrench.and.screwdriver") }
+                .tag("garage")
             FuelView()
                 .tabItem { Label("Fuel", systemImage: "fuelpump") }
+                .tag("fuel")
             ExpensesView()
                 .tabItem { Label("Expenses", systemImage: "indianrupeesign.circle") }
+                .tag("expenses")
             RidesView()
                 .tabItem { Label("Rides", systemImage: "map") }
+                .tag("rides")
             KeepAliveView()
                 .tabItem { Label("Keep-Alive", systemImage: "bolt.heart") }
+                .tag("keepalive")
             SettingsView()
                 .tabItem { Label("Settings", systemImage: "gearshape") }
+                .tag("settings")
             LogsView()
                 .tabItem { Label("Logs", systemImage: "doc.plaintext") }
+                .tag("logs")
+        }
+        .preferredColorScheme(.dark)
+        .onAppear {
+            controller.onRideFinished = { ride in data.rides.append(ride) }
         }
     }
 }

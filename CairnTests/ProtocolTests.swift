@@ -1,4 +1,5 @@
 import XCTest
+import CoreLocation
 @testable import REauHimalayan
 
 final class HexEncodingTests: XCTestCase {
@@ -207,5 +208,63 @@ final class DashAuthTests: XCTestCase {
         var len = 0
         for _ in 0..<n { len = (len << 8) | Int(b[i]); i += 1 }
         return len
+    }
+}
+
+final class RideRecorderTests: XCTestCase {
+    func testOlderRideDataStillDecodesWithoutAddedMetrics() throws {
+        let json = Data(#"{"id":"00000000-0000-0000-0000-000000000001","date":0,"distanceKm":5,"durationMin":20}"#.utf8)
+        let ride = try JSONDecoder().decode(Ride.self, from: json)
+        XCTAssertEqual(ride.distanceKm, 5)
+        XCTAssertNil(ride.averageSpeedKmh)
+        XCTAssertNil(ride.track)
+    }
+
+    func testRecordsGPSDistanceDurationSpeedAndTrack() {
+        let recorder = RideRecorder()
+        let start = Date(timeIntervalSince1970: 1_700_000_000)
+        recorder.start(at: start)
+        recorder.record(fix(latitude: 0, longitude: 0, at: start, speed: 8), now: start)
+        recorder.record(fix(latitude: 0, longitude: 0.001, at: start.addingTimeInterval(10), speed: 10),
+                        now: start.addingTimeInterval(10))
+
+        let ride = recorder.stop(at: start.addingTimeInterval(70))
+        XCTAssertNotNil(ride)
+        XCTAssertEqual(ride?.distanceKm ?? 0, 0.111, accuracy: 0.01)
+        XCTAssertEqual(ride?.durationMin ?? 0, 70.0 / 60.0, accuracy: 0.001)
+        XCTAssertEqual(ride?.maxSpeedKmh ?? 0, 36, accuracy: 0.1)
+        XCTAssertEqual(ride?.track?.count, 2)
+        XCTAssertFalse(recorder.isRecording)
+    }
+
+    func testRejectsInaccurateAndStaleFixes() {
+        let recorder = RideRecorder()
+        let start = Date(timeIntervalSince1970: 1_700_000_000)
+        recorder.start(at: start)
+        recorder.record(fix(latitude: 0, longitude: 0, at: start, speed: 5, accuracy: 120), now: start)
+        recorder.record(fix(latitude: 0, longitude: 0, at: start, speed: 5), now: start.addingTimeInterval(60))
+
+        XCTAssertEqual(recorder.distanceKm, 0)
+        XCTAssertNil(recorder.stop(at: start.addingTimeInterval(90)))
+    }
+
+    func testGPXExportContainsRecordedCoordinatesAndTimes() throws {
+        let start = Date(timeIntervalSince1970: 1_700_000_000)
+        let point = RideTrackPoint(latitude: 12.5, longitude: 77.6, date: start)
+        let ride = Ride(date: start, distanceKm: 1, durationMin: 5,
+                        averageSpeedKmh: 12, maxSpeedKmh: 24, track: [point])
+
+        let gpx = GPXExporter.document(for: ride)
+        XCTAssertTrue(gpx.contains("<gpx version=\"1.1\""))
+        XCTAssertTrue(gpx.contains("lat=\"12.5\" lon=\"77.6\""))
+        XCTAssertTrue(gpx.contains("<time>"))
+        XCTAssertTrue(gpx.contains("</gpx>"))
+    }
+
+    private func fix(latitude: Double, longitude: Double, at date: Date,
+                     speed: CLLocationSpeed, accuracy: CLLocationAccuracy = 5) -> CLLocation {
+        CLLocation(coordinate: CLLocationCoordinate2D(latitude: latitude, longitude: longitude),
+                   altitude: 0, horizontalAccuracy: accuracy, verticalAccuracy: 5,
+                   course: 0, speed: speed, timestamp: date)
     }
 }

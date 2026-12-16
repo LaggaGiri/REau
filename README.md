@@ -30,6 +30,7 @@ Destination (MapKit search) ─▶ route (OSRM) ─▶ off-screen render (MapLib
 - **Fuel** — fill-ups with automatic mileage (km/l).
 - **Expenses** — multi-category tracking with monthly / all-time totals.
 - **Rides** — ride history (auto-recorded during navigation).
+- **Ride metrics + GPX** — distance, elapsed time, GPS speed statistics and an on-device track export after navigation.
 
 ## Tech
 
@@ -86,7 +87,7 @@ Destination (MapKit search) ─▶ route (OSRM) ─▶ off-screen render (MapLib
 
 ## Status
 
-The standalone features (Garage, Fuel, Expenses, Rides, Wallpaper) and the navigation + dash link layer are implemented and unit-tested. The dash streaming path requires **hardware-in-the-loop validation on a real bike** — maneuver glyph codes and joystick button codes still need on-bike capture. See [`IMPLEMENTATION_PLAN.md`](IMPLEMENTATION_PLAN.md) for the full architecture and roadmap.
+The standalone features (Garage, Fuel, Expenses, Wallpaper), navigation shell, GPS ride recorder and GPX export are implemented. Swift/XCTest runs require macOS and have not yet run for the REau changes. The dash streaming path requires **hardware-in-the-loop validation on a real bike** — maneuver glyph codes and joystick button codes still need on-bike capture. Online map search/routing is disabled until the rider explicitly allows its Apple Maps, OSRM and OpenFreeMap data requests. See [`IMPLEMENTATION_PLAN.md`](IMPLEMENTATION_PLAN.md) for the architecture and roadmap.
 
 ## License
 

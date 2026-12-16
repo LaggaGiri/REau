@@ -17,8 +17,17 @@ final class DashController: ObservableObject {
 
     @Published var lastError: String?
     @Published var stats: (frames: Int, packets: Int) = (0, 0)
+    @Published private(set) var lastLocation: CLLocation?
+    @Published private(set) var isRecordingRide = false
+    @Published private(set) var currentRideDistanceKm = 0.0
+    @Published private(set) var currentRideDurationSeconds = 0.0
+
+    var onRideFinished: ((Ride) -> Void)?
 
     private var cancellables = Set<AnyCancellable>()
+    private var rideClock: AnyCancellable?
+    private let rideRecorder = RideRecorder()
+    private var rideStartedAt: Date?
     private var destination: CLLocationCoordinate2D?
     private var destinationName = "REau"
 
@@ -31,6 +40,7 @@ final class DashController: ObservableObject {
         // Forward nested ObservableObject changes so views observing the controller refresh.
         session.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }.store(in: &cancellables)
         nav.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }.store(in: &cancellables)
+        location.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }.store(in: &cancellables)
 
         session.onError = { [weak self] in self?.lastError = $0 }
         session.onButton = { [weak self] in self?.handleButton($0) }
@@ -47,6 +57,14 @@ final class DashController: ObservableObject {
         // GPS → nav engine → dash nav-info + renderer.
         location.onUpdate = { [weak self] loc in
             guard let self else { return }
+            self.lastLocation = loc
+            if self.rideRecorder.isRecording {
+                self.rideRecorder.record(loc)
+                self.currentRideDistanceKm = self.rideRecorder.distanceKm
+                if let start = self.rideStartedAt {
+                    self.currentRideDurationSeconds = max(0, Date().timeIntervalSince(start))
+                }
+            }
             self.nav.update(location: loc)
             self.navRenderer.update(
                 coords: self.nav.routeCoordinates,
@@ -55,7 +73,8 @@ final class DashController: ObservableObject {
                 instruction: self.nav.instruction,
                 distanceToTurnM: self.nav.distanceToTurnM,
                 eta: self.nav.etaHHMM)
-            if self.nav.isNavigating {
+            if self.nav.isNavigating,
+               UserDefaults.standard.bool(forKey: "allowExternalMapServices") {
                 self.basemap.request(center: loc.coordinate, zoomMeters: self.navRenderer.zoom, heading: loc.course)
             }
         }
@@ -94,8 +113,25 @@ final class DashController: ObservableObject {
 
     // ── Navigation ─────────────────────────────────────────────────────────────
     func startNavigation(to dest: CLLocationCoordinate2D, name: String) {
+        guard UserDefaults.standard.bool(forKey: "allowExternalMapServices") else {
+            lastError = "Allow online map services in Navigate before searching or requesting a route."
+            return
+        }
         destination = dest
         destinationName = name
+        if !rideRecorder.isRecording {
+            let start = Date()
+            rideStartedAt = start
+            rideRecorder.start(at: start)
+            isRecordingRide = true
+            currentRideDistanceKm = 0
+            currentRideDurationSeconds = 0
+            rideClock = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
+                .sink { [weak self] _ in
+                    guard let self, let rideStartedAt = self.rideStartedAt else { return }
+                    self.currentRideDurationSeconds = max(0, Date().timeIntervalSince(rideStartedAt))
+                }
+        }
         location.requestAuthorization()
         location.start()
         session.destinationName = name
@@ -105,6 +141,18 @@ final class DashController: ObservableObject {
     func stopNavigation() {
         nav.stop()
         engine?.mode = .wallpaper
+        finishRide()
+        location.stop()
+    }
+
+    private func finishRide() {
+        guard rideRecorder.isRecording else { return }
+        let ride = rideRecorder.stop()
+        rideClock?.cancel()
+        rideClock = nil
+        isRecordingRide = false
+        rideStartedAt = nil
+        if let ride { onRideFinished?(ride) }
     }
 
     private func reroute(from: CLLocationCoordinate2D) {

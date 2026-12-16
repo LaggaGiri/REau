@@ -6,9 +6,12 @@ import MapKit
 /// via the controller's navigation projection mode.
 struct NavView: View {
     @EnvironmentObject var controller: DashController
+    @AppStorage("allowExternalMapServices") private var allowExternalMapServices = false
     @State private var query = ""
     @State private var results: [MKMapItem] = []
     @State private var searching = false
+    @State private var showPrivacyConsent = false
+    @State private var pendingDestination: MKMapItem?
 
     var body: some View {
         NavigationStack {
@@ -59,6 +62,20 @@ struct NavView: View {
                 }
             }
             .navigationTitle("Navigate")
+            .alert("Allow online map services?", isPresented: $showPrivacyConsent) {
+                Button("Not now", role: .cancel) { pendingDestination = nil }
+                Button("Allow") {
+                    allowExternalMapServices = true
+                    if let pendingDestination {
+                        start(pendingDestination)
+                        self.pendingDestination = nil
+                    } else {
+                        search()
+                    }
+                }
+            } message: {
+                Text("Place searches are sent to Apple Maps. Route requests send your current and destination coordinates to the public OSRM routing service. Map viewport requests go to OpenFreeMap. REau stores rides on this device; these services are not used until you allow them.")
+            }
         }
     }
 
@@ -67,6 +84,11 @@ struct NavView: View {
     }
 
     private func search() {
+        guard allowExternalMapServices else {
+            pendingDestination = nil
+            showPrivacyConsent = true
+            return
+        }
         searching = true
         let request = MKLocalSearch.Request()
         request.naturalLanguageQuery = query
@@ -77,6 +99,11 @@ struct NavView: View {
     }
 
     private func start(_ item: MKMapItem) {
+        guard allowExternalMapServices else {
+            pendingDestination = item
+            showPrivacyConsent = true
+            return
+        }
         results = []
         controller.startNavigation(to: item.placemark.coordinate, name: item.name ?? "Destination")
     }

@@ -235,14 +235,38 @@ struct RidesView: View {
         NavigationStack {
             List {
                 if data.rides.isEmpty {
-                    Text("Rides are recorded automatically during navigation (Phase 3).")
+                    Text("Start navigation to record GPS-based ride distance, duration, speed and route.")
                         .foregroundStyle(.secondary)
                 }
                 ForEach(data.rides.sorted { $0.date > $1.date }) { r in
-                    VStack(alignment: .leading) {
-                        Text(String(format: "%.1f km · %.0f min", r.distanceKm, r.durationMin))
-                        Text(r.date.formatted(date: .abbreviated, time: .shortened))
-                            .font(.caption).foregroundStyle(.secondary)
+                    HStack(alignment: .center) {
+                        VStack(alignment: .leading, spacing: 5) {
+                            Text(String(format: "%.1f km · %.0f min", r.distanceKm, r.durationMin))
+                                .font(.headline)
+                            Text([
+                                r.averageSpeedKmh.map { String(format: "%.0f km/h avg", $0) },
+                                r.maxSpeedKmh.map { String(format: "%.0f km/h max", $0) }
+                            ].compactMap { $0 }.joined(separator: " · "))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            Text(r.date.formatted(date: .abbreviated, time: .shortened))
+                                .font(.caption2)
+                                .foregroundStyle(.tertiary)
+                        }
+                        Spacer()
+                        if let track = r.track, !track.isEmpty {
+                            ShareLink(item: GPXExporter.document(for: r),
+                                      subject: Text("REau GPS ride"),
+                                      preview: SharePreview("Ride GPX")) {
+                                Image(systemName: "square.and.arrow.up")
+                                    .font(.system(size: 16, weight: .semibold))
+                            }
+                            .accessibilityLabel("Export ride as GPX")
+                        } else {
+                            Text("No GPS track")
+                                .font(.caption2)
+                                .foregroundStyle(.tertiary)
+                        }
                     }
                 }
             }
@@ -254,6 +278,7 @@ struct RidesView: View {
 // ── Settings ────────────────────────────────────────────────────────────────
 struct SettingsView: View {
     @EnvironmentObject var data: AppData
+    @AppStorage("allowExternalMapServices") private var allowExternalMapServices = false
     var body: some View {
         NavigationStack {
             Form {
@@ -267,17 +292,21 @@ struct SettingsView: View {
                 }
                 Section("About") {
                     LabeledContent("App", value: "REau")
-                    LabeledContent("Bundle", value: "com.cairn.dash")
+                    LabeledContent("Bundle", value: "com.reau.himalayan")
                     LabeledContent("Dash", value: "RE Tripper (Himalayan/Guerrilla 450)")
+                }
+                Section("Privacy") {
+                    Toggle("Allow online map services", isOn: $allowExternalMapServices)
+                    Text("When enabled, place searches go to Apple Maps, route requests send GPS and destination coordinates to the public OSRM service, and map viewport requests go to OpenFreeMap. Ride records stay in this app's local storage.")
+                        .font(.caption).foregroundStyle(.secondary)
                 }
                 Section("Connectivity (free Apple team)") {
                     Text("Control plane uses unicast to 192.168.1.1:2000. Auto Wi-Fi join and "
                          + "broadcast need the paid Apple Developer Program (Hotspot + Multicast entitlements).")
                         .font(.caption).foregroundStyle(.secondary)
                 }
-                Section("Roadmap") {
-                    Text("Navigation (OSRM + turn-by-turn), live map projection, voice guidance, "
-                         + "expenses, and Firebase sync are the next phases.")
+                Section("Status") {
+                    Text("Ride recording and GPX export use real GPS fixes. TFT connection and streamed video still require validation on a physical motorcycle.")
                         .font(.caption).foregroundStyle(.secondary)
                 }
             }

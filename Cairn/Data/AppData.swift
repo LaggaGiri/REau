@@ -1,4 +1,5 @@
 import Foundation
+import CoreLocation
 
 // ── Standalone-feature models (OpenDash parity, no bike dependency) ──────────
 struct Vehicle: Codable, Identifiable {
@@ -31,6 +32,155 @@ struct Ride: Codable, Identifiable {
     var date: Date = Date()
     var distanceKm: Double
     var durationMin: Double
+    var averageSpeedKmh: Double?
+    var maxSpeedKmh: Double?
+    var track: [RideTrackPoint]?
+}
+
+/// A real Core Location fix saved into a ride. Missing route data in older rides
+/// remains nil so existing JSON records continue decoding.
+struct RideTrackPoint: Codable, Equatable {
+    let latitude: Double
+    let longitude: Double
+    let date: Date
+}
+
+/// Records only validated Core Location fixes; it never generates simulated values.
+final class RideRecorder {
+    private(set) var isRecording = false
+    private var startedAt: Date?
+    private var previousFix: CLLocation?
+    private var lastSavedPoint: RideTrackPoint?
+    private var distanceMeters = 0.0
+    private var maximumSpeedMetersPerSecond = 0.0
+    private var points: [RideTrackPoint] = []
+
+    var distanceKm: Double { distanceMeters / 1000 }
+    var maximumSpeedKmh: Double { maximumSpeedMetersPerSecond * 3.6 }
+
+    func start(at date: Date = Date()) {
+        startedAt = date
+        previousFix = nil
+        lastSavedPoint = nil
+        distanceMeters = 0
+        maximumSpeedMetersPerSecond = 0
+        points = []
+        isRecording = true
+    }
+
+    func record(_ location: CLLocation, now: Date = Date()) {
+        guard isRecording,
+              location.horizontalAccuracy >= 0,
+              location.horizontalAccuracy <= 50,
+              location.timestamp <= now.addingTimeInterval(5),
+              now.timeIntervalSince(location.timestamp) <= 30,
+              CLLocationCoordinate2DIsValid(location.coordinate) else { return }
+
+        let point = RideTrackPoint(
+            latitude: location.coordinate.latitude,
+            longitude: location.coordinate.longitude,
+            date: location.timestamp
+        )
+
+        if let previousFix {
+            let elapsed = location.timestamp.timeIntervalSince(previousFix.timestamp)
+            let segmentMeters = location.distance(from: previousFix)
+            // Reject duplicate/out-of-order fixes and implausible GPS jumps.
+            guard elapsed > 0, elapsed <= 60, segmentMeters <= elapsed * 80 + 100 else { return }
+
+            // A small deadband reduces stationary GPS drift in trip distance.
+            if segmentMeters >= max(3, location.horizontalAccuracy * 0.15) {
+                distanceMeters += segmentMeters
+            }
+
+            if location.speed >= 0, location.speed <= 80 {
+                maximumSpeedMetersPerSecond = max(maximumSpeedMetersPerSecond, location.speed)
+            }
+
+            if let lastSavedPoint {
+                let savedLocation = CLLocation(
+                    coordinate: CLLocationCoordinate2D(
+                        latitude: lastSavedPoint.latitude,
+                        longitude: lastSavedPoint.longitude
+                    ),
+                    altitude: 0,
+                    horizontalAccuracy: 0,
+                    verticalAccuracy: 0,
+                    timestamp: lastSavedPoint.date
+                )
+                if location.distance(from: savedLocation) >= 10 ||
+                    location.timestamp.timeIntervalSince(lastSavedPoint.date) >= 10 {
+                    points.append(point)
+                    self.lastSavedPoint = point
+                }
+            } else {
+                points.append(point)
+                lastSavedPoint = point
+            }
+        } else {
+            points.append(point)
+            lastSavedPoint = point
+        }
+
+        previousFix = location
+    }
+
+    @discardableResult
+    func stop(at date: Date = Date()) -> Ride? {
+        guard isRecording, let startedAt else { return nil }
+        isRecording = false
+
+        let durationSeconds = max(0, date.timeIntervalSince(startedAt))
+        guard durationSeconds >= 1, !points.isEmpty else {
+            clear()
+            return nil
+        }
+
+        let durationMinutes = durationSeconds / 60
+        let averageKmh = durationSeconds > 0 ? distanceKm / (durationSeconds / 3600) : 0
+        let ride = Ride(
+            date: startedAt,
+            distanceKm: distanceKm,
+            durationMin: durationMinutes,
+            averageSpeedKmh: averageKmh,
+            maxSpeedKmh: maximumSpeedKmh,
+            track: points
+        )
+        clear()
+        return ride
+    }
+
+    private func clear() {
+        startedAt = nil
+        previousFix = nil
+        lastSavedPoint = nil
+        points = []
+        distanceMeters = 0
+        maximumSpeedMetersPerSecond = 0
+    }
+}
+
+enum GPXExporter {
+    static func document(for ride: Ride) -> String {
+        let formatter = ISO8601DateFormatter()
+        let trackPoints = (ride.track ?? []).map { point in
+            """
+                <trkpt lat="\(point.latitude)" lon="\(point.longitude)">
+                  <time>\(formatter.string(from: point.date))</time>
+                </trkpt>
+            """
+        }.joined(separator: "\n")
+
+        return """
+        <?xml version="1.0" encoding="UTF-8"?>
+        <gpx version="1.1" creator="REau" xmlns="http://www.topografix.com/GPX/1/1">
+          <metadata><time>\(formatter.string(from: ride.date))</time></metadata>
+          <trk><name>REau Ride</name><trkseg>
+        \(trackPoints)
+          </trkseg></trk>
+        </gpx>
+        """
+    }
 }
 
 enum ExpenseCategory: String, Codable, CaseIterable, Identifiable {
@@ -77,8 +227,25 @@ final class AppData: ObservableObject {
     }
 
     private static var url: URL {
-        FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+        let manager = FileManager.default
+        let directory = manager.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("REau", isDirectory: true)
+        try? manager.createDirectory(at: directory, withIntermediateDirectories: true)
+
+        // Preserve the previous Documents-based store when upgrading, then keep
+        // ride routes in app-local storage excluded from device backups.
+        var directoryValues = URLResourceValues()
+        directoryValues.isExcludedFromBackup = true
+        var mutableDirectory = directory
+        try? mutableDirectory.setResourceValues(directoryValues)
+
+        let destination = directory.appendingPathComponent("appdata.json")
+        let legacy = manager.urls(for: .documentDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("appdata.json")
+        if !manager.fileExists(atPath: destination.path), manager.fileExists(atPath: legacy.path) {
+            try? manager.copyItem(at: legacy, to: destination)
+        }
+        return destination
     }
 
     init() {
@@ -133,7 +300,7 @@ final class AppData: ObservableObject {
 
     private func save() {
         let c = Container(vehicles: vehicles, maintenance: maintenance, fuel: fuel, rides: rides, expenses: expenses)
-        if let data = try? JSONEncoder().encode(c) { try? data.write(to: Self.url) }
+        if let data = try? JSONEncoder().encode(c) { try? data.write(to: Self.url, options: .atomic) }
     }
 
     private static func loadContainer() -> Container {
